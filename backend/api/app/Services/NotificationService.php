@@ -21,7 +21,15 @@ class NotificationService
             'reference_id' => $referenceId,
         ]);
 
-        $this->push($user, $title, $body, $type, $referenceId);
+        if ($user->fcm_token) {
+            if (app()->runningInConsole()) {
+                $this->push($user, $title, $body, $type, $referenceId);
+            } else {
+                dispatch(function () use ($user, $title, $body, $type, $referenceId): void {
+                    $this->push($user, $title, $body, $type, $referenceId);
+                })->afterResponse();
+            }
+        }
 
         return $notification;
     }
@@ -49,7 +57,7 @@ class NotificationService
         }
 
         try {
-            $response = Http::withToken($accessToken)->acceptJson()->post(
+            $response = Http::timeout(5)->withToken($accessToken)->acceptJson()->post(
                 "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send",
                 ['message' => [
                     'token' => $user->fcm_token,
