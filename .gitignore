@@ -1,0 +1,33 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+key.properties
+firebase-credentials*.json
+*firebase-adminsdk*.json
+
+# Laravel build/cache artifacts
+backend/api/vendor/
+backend/api/node_modules/
+backend/api/storage/logs/*.log
+backend/api/storage/framework/cache/data/*
+backend/api/storage/framework/sessions/*
+backend/api/storage/framework/views/*
+backend/api/database/database.sqlite
+
+# Flutter build artifacts
+flutter/build/
+flutter/.dart_tool/
+flutter/.flutter-plugins
+flutter/.flutter-plugins-dependencies
