@@ -9,7 +9,7 @@ class AppConfig {
   factory AppConfig.fromEnvironment() {
     const definedUrl = String.fromEnvironment(
       'API_BASE_URL',
-      defaultValue: 'http://127.0.0.1:8000/api/v1',
+      defaultValue: 'https://ekub.elfignbar.com/api/v1',
     );
     return const AppConfig(baseUrl: definedUrl);
   }
