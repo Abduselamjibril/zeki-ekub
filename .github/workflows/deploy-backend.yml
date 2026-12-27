@@ -8,6 +8,12 @@ on:
       - 'backend/api/**'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
+    inputs:
+      sync_vendor:
+        description: 'Also sync vendor/ over FTPS (only needed when composer.lock changes)'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -61,6 +67,7 @@ jobs:
           coverage: none
 
       - name: Install production Composer dependencies
+        if: ${{ inputs.sync_vendor == true }}
         working-directory: backend/api
         run: composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
 
@@ -70,8 +77,13 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+          SYNC_VENDOR: ${{ inputs.sync_vendor == true }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          VENDOR_EXCLUDE=""
+          if [ "$SYNC_VENDOR" != "true" ]; then
+            VENDOR_EXCLUDE="--exclude ^vendor/"
+          fi
           lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_SERVER" -e "
             set ftp:ssl-allow true;
             set ftp:ssl-force true;
@@ -81,6 +93,7 @@ jobs:
             set net:max-retries 5;
             set net:reconnect-interval-base 5;
             mirror --reverse --parallel=5 --only-newer --delete --verbose \
+              $VENDOR_EXCLUDE \
               --exclude '^\.git' \
               --exclude '^\.env' \
               --exclude '^tests/' \
