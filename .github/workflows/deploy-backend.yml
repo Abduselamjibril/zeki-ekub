@@ -84,6 +84,7 @@ jobs:
           if [ "$SYNC_VENDOR" != "true" ]; then
             VENDOR_EXCLUDE="--exclude ^vendor/"
           fi
+          cd backend/api
           lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_SERVER" -e "
             set ftp:ssl-allow true;
             set ftp:ssl-force true;
@@ -106,6 +107,6 @@ jobs:
               --exclude '^database/database\.sqlite$' \
               --exclude '^\.phpunit' \
               --exclude '^node_modules/' \
-              backend/api '$FTP_SERVER_DIR';
+              . '$FTP_SERVER_DIR';
             bye
           "
