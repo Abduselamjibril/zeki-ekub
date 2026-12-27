@@ -43,7 +43,7 @@ jobs:
 
       - name: Build Release APK
         env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL || 'https://api.elfignbar.com/api/v1' }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL || 'https://ekub.elfignbar.com/api/v1' }}
         run: flutter build apk --release --dart-define=API_BASE_URL=${{ env.API_BASE_URL }}
 
       - name: Upload Release APK Artifact
