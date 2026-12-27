@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         User::query()->firstOrCreate(
-            ['phone_number' => env('COLLECTOR_SEED_PHONE', '0911000000')],
+            ['phone_number' => env('COLLECTOR_SEED_PHONE', '0911064050')],
             [
                 'full_name' => env('COLLECTOR_SEED_NAME', 'Ekub Collector'),
                 'pin_hash' => env('COLLECTOR_SEED_PIN', '1234'),
