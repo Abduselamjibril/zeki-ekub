@@ -65,25 +65,34 @@ jobs:
         run: composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
 
       - name: Deploy backend/api via FTPS to DirectAdmin
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: backend/api/
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .env
-            .env.*
-            tests/**
-            storage/logs/**
-            storage/framework/cache/**
-            storage/framework/sessions/**
-            storage/framework/views/**
-            storage/app/public/**
-            database/database.sqlite
-            .phpunit.result.cache
-            node_modules/**
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_SERVER" -e "
+            set ftp:ssl-allow true;
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set net:timeout 60;
+            set net:max-retries 5;
+            set net:reconnect-interval-base 5;
+            mirror --reverse --parallel=5 --only-newer --delete --verbose \
+              --exclude '^\.git' \
+              --exclude '^\.env' \
+              --exclude '^tests/' \
+              --exclude '^storage/logs/' \
+              --exclude '^storage/framework/cache/' \
+              --exclude '^storage/framework/sessions/' \
+              --exclude '^storage/framework/views/' \
+              --exclude '^storage/app/public/' \
+              --exclude '^storage/app/private/' \
+              --exclude '^database/database\.sqlite$' \
+              --exclude '^\.phpunit' \
+              --exclude '^node_modules/' \
+              backend/api '$FTP_SERVER_DIR';
+            bye
+          "
