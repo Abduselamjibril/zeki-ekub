@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/app_dropdown_field.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/credit_request.dart';
 import '../../../shared/models/ekub.dart';
@@ -125,6 +126,7 @@ class MemberCreditScreen extends ConsumerWidget {
     int selectedEkubId = individualEkubs.first.id;
     final noteCtrl = TextEditingController();
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -148,10 +150,15 @@ class MemberCreditScreen extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit', 'አስገባ'),
               onPressed: () async {
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await repo.memberRequestCredit(
                     selectedEkubId,
@@ -160,10 +167,14 @@ class MemberCreditScreen extends ConsumerWidget {
                   ref.invalidate(memberCreditRequestsProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit', 'አስገባ')),
             ),
           ],
         ),

@@ -9,6 +9,7 @@ import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
 import '../../../core/widgets/formatters.dart';
 import '../../../core/widgets/image_helper.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/credit_request.dart';
 import '../../../shared/models/ekub.dart';
@@ -195,6 +196,7 @@ class CollectorCreditScreen extends ConsumerWidget {
     if (!context.mounted) return;
     final noteCtrl = TextEditingController();
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -248,14 +250,19 @@ class CollectorCreditScreen extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit for Member Consent', 'ለአባል ፈቃድ ላክ'),
               onPressed: () async {
                 if (selectedMemberUserId == null) {
                   setState(() => dialogError = s.tr('No member enrolled in the selected Ekub.', 'በተመረጠው እቁብ ውስጥ የተመዘገበ አባል የለም።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await repo.collectorCreateCreditRequest(
                     selectedEkubId,
@@ -265,10 +272,14 @@ class CollectorCreditScreen extends ConsumerWidget {
                   ref.invalidate(collectorCreditRequestsProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit for Member Consent', 'ለአባል ፈቃድ ላክ')),
             ),
           ],
         ),
@@ -306,6 +317,7 @@ class CollectorCreditScreen extends ConsumerWidget {
     final methodCtrl = TextEditingController(text: 'CASH');
     File? slip;
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -331,14 +343,19 @@ class CollectorCreditScreen extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Saving...', 'በማስቀመጥ ላይ...') : s.tr('Record Payout', 'ክፍያ መዝግብ'),
               onPressed: () async {
                 if (slip == null) {
                   setState(() => dialogError = s.tr('Please attach a payment slip.', 'እባክዎ የክፍያ ደረሰኝ ያያይዙ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).recordPayout(
                         membershipId: cr.ekubMemberId,
@@ -353,10 +370,14 @@ class CollectorCreditScreen extends ConsumerWidget {
                   ref.invalidate(collectorCreditLedgerProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Record Payout', 'ክፍያ መዝግብ')),
             ),
           ],
         ),

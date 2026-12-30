@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/user.dart';
 import '../../../shared/repositories/ekub_repository.dart';
@@ -102,6 +103,7 @@ class CollectorMembersScreen extends ConsumerWidget {
     bool useDefaultPin = existing == null;
     bool isActive = existing?.isActive ?? true;
     String? dialogError;
+    bool saving = false;
 
     final s = ref.read(stringsProvider);
     await showModalBottomSheet<void>(
@@ -185,8 +187,16 @@ class CollectorMembersScreen extends ConsumerWidget {
                     onChanged: (v) => setState(() => isActive = v),
                   ),
                 const SizedBox(height: 14),
-                FilledButton(
+                LoadingFilledButton(
+                  isLoading: saving,
+                  label: saving
+                      ? s.tr('Saving...', 'በማስቀመጥ ላይ...')
+                      : (existing == null ? s.tr('Register Member', 'አባል መዝግብ') : s.tr('Save Changes', 'ለውጦችን አስቀምጥ')),
                   onPressed: () async {
+                    setState(() {
+                      dialogError = null;
+                      saving = true;
+                    });
                     try {
                       final repo = ref.read(ekubRepositoryProvider);
                       final payload = <String, dynamic>{
@@ -212,10 +222,14 @@ class CollectorMembersScreen extends ConsumerWidget {
                       ref.invalidate(collectorMembersProvider);
                       if (ctx.mounted) Navigator.pop(ctx);
                     } catch (e) {
-                      if (ctx.mounted) setState(() => dialogError = e.toString());
+                      if (ctx.mounted) {
+                        setState(() {
+                          dialogError = e.toString();
+                          saving = false;
+                        });
+                      }
                     }
                   },
-                  child: Text(existing == null ? s.tr('Register Member', 'አባል መዝግብ') : s.tr('Save Changes', 'ለውጦችን አስቀምጥ')),
                 ),
               ],
             ),

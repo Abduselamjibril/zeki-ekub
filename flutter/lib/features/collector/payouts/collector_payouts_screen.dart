@@ -8,6 +8,7 @@ import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
 import '../../../core/widgets/formatters.dart';
 import '../../../core/widgets/image_helper.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/zoomable_image_dialog.dart';
 import '../../../shared/models/payout.dart';
@@ -155,6 +156,7 @@ class _PayoutListTab extends ConsumerWidget {
     final s = ref.read(stringsProvider);
     final resCtrl = TextEditingController();
     String? dialogError;
+    bool saving = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -168,14 +170,19 @@ class _PayoutListTab extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Saving...', 'በማስቀመጥ ላይ...') : s.tr('Save Resolution', 'መፍትሄ አስቀምጥ'),
               onPressed: () async {
                 if (resCtrl.text.trim().length < 3) {
                   setState(() => dialogError = s.tr('Enter at least 3 characters for the resolution note.', 'ለመፍትሄ ማስታወሻው ቢያንስ 3 ፊደላት ያስገቡ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).resolvePayout(payoutId, resCtrl.text.trim());
                   ref.invalidate(collectorPayoutsByStatusProvider('DISPUTED'));
@@ -183,10 +190,14 @@ class _PayoutListTab extends ConsumerWidget {
                   ref.invalidate(collectorDashboardProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Save Resolution', 'መፍትሄ አስቀምጥ')),
             ),
           ],
         ),
@@ -200,6 +211,7 @@ class _PayoutListTab extends ConsumerWidget {
     final amountCtrl = TextEditingController(text: p.amount);
     File? slip;
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -225,8 +237,10 @@ class _PayoutListTab extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit Correction', 'ማስተካከያ አስገባ'),
               onPressed: () async {
                 if (resCtrl.text.trim().length < 3) {
                   setState(() => dialogError = s.tr('Enter at least 3 characters for the correction note.', 'ለማስተካከያ ማስታወሻው ቢያንስ 3 ፊደላት ያስገቡ።'));
@@ -236,7 +250,10 @@ class _PayoutListTab extends ConsumerWidget {
                   setState(() => dialogError = s.tr('Please attach the new payment slip.', 'እባክዎ አዲሱን የክፍያ ደረሰኝ ያያይዙ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).correctPayout(
                         payoutId: p.id,
@@ -251,10 +268,14 @@ class _PayoutListTab extends ConsumerWidget {
                   ref.invalidate(collectorDashboardProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit Correction', 'ማስተካከያ አስገባ')),
             ),
           ],
         ),

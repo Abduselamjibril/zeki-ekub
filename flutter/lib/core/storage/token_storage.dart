@@ -6,13 +6,23 @@ class TokenStorage {
 
   final FlutterSecureStorage _storage;
   static const _tokenKey = 'ekub_auth_token';
+  String? _cachedToken;
 
-  Future<String?> readToken() => _storage.read(key: _tokenKey);
+  Future<String?> readToken() async {
+    if (_cachedToken != null) return _cachedToken;
+    _cachedToken = await _storage.read(key: _tokenKey);
+    return _cachedToken;
+  }
 
-  Future<void> writeToken(String token) =>
-      _storage.write(key: _tokenKey, value: token);
+  Future<void> writeToken(String token) async {
+    _cachedToken = token;
+    await _storage.write(key: _tokenKey, value: token);
+  }
 
-  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  Future<void> clearToken() async {
+    _cachedToken = null;
+    await _storage.delete(key: _tokenKey);
+  }
 }
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {

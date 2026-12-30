@@ -7,6 +7,7 @@ import '../../../core/widgets/app_dropdown_field.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
 import '../../../core/widgets/formatters.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/ekub.dart';
 import '../../../shared/models/user.dart';
@@ -97,6 +98,7 @@ class CollectorEkubsScreen extends ConsumerWidget {
     String frequency = 'MONTHLY';
     bool autoDraw = false; // Off by default per plan
     String? dialogError;
+    bool saving = false;
     int? selectedMemberId;
     String? selectedMemberLabel;
     List<AppUser> allMembers = [];
@@ -247,13 +249,18 @@ class CollectorEkubsScreen extends ConsumerWidget {
                     onChanged: (v) => setState(() => autoDraw = v),
                   ),
                 const SizedBox(height: 14),
-                FilledButton(
+                LoadingFilledButton(
+                  isLoading: saving,
+                  label: saving ? s.tr('Saving...', 'በማስቀመጥ ላይ...') : s.tr('Save Draft Ekub', 'ረቂቅ እቁብ አስቀምጥ'),
                   onPressed: () async {
                     if (type == 'INDIVIDUAL_DAILY_CREDIT' && selectedMemberId == null) {
                       setState(() => dialogError = s.tr('Please select a member for this Individual Ekub.', 'ለዚህ የግል እቁብ እባክዎ አባል ይምረጡ።'));
                       return;
                     }
-                    setState(() => dialogError = null);
+                    setState(() {
+                      dialogError = null;
+                      saving = true;
+                    });
                     try {
                       final repo = ref.read(ekubRepositoryProvider);
                       final created = await repo.createEkub({
@@ -276,10 +283,14 @@ class CollectorEkubsScreen extends ConsumerWidget {
                       ref.invalidate(collectorDashboardProvider);
                       if (ctx.mounted) Navigator.pop(ctx);
                     } catch (e) {
-                      if (ctx.mounted) setState(() => dialogError = e.toString());
+                      if (ctx.mounted) {
+                        setState(() {
+                          dialogError = e.toString();
+                          saving = false;
+                        });
+                      }
                     }
                   },
-                  child: Text(s.tr('Save Draft Ekub', 'ረቂቅ እቁብ አስቀምጥ')),
                 ),
               ],
             ),

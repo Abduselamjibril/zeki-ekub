@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/app_dropdown_field.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/claim_request.dart';
 import '../../../shared/models/ekub.dart';
@@ -147,6 +148,7 @@ class MemberClaimsScreen extends ConsumerWidget {
     String type = 'SPECIFIC_ROUND';
     String? deferHint;
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -211,10 +213,15 @@ class MemberClaimsScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit Request', 'ጥያቄ አስገባ'),
               onPressed: () async {
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await repo.submitClaimRequest(
                     selectedEkubId,
@@ -225,10 +232,14 @@ class MemberClaimsScreen extends ConsumerWidget {
                   ref.invalidate(memberClaimsProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit Request', 'ጥያቄ አስገባ')),
             ),
           ],
         ),

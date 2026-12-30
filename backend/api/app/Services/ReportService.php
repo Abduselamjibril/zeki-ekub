@@ -23,22 +23,59 @@ class ReportService
 {
     public function collectorDashboard(User $collector): array
     {
-        $ekubs = Ekub::query()->where('collector_id', $collector->id)->withCount('members')->get();
-        $ids = $ekubs->modelKeys();
+        $ekubStats = Ekub::query()
+            ->where('collector_id', $collector->id)
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw("SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) as active_count")
+            ->selectRaw("SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) as completed_count")
+            ->first();
+
+        $totalEkubs = (int) ($ekubStats->total_count ?? 0);
+        if ($totalEkubs === 0) {
+            return [
+                'ekub_count' => 0,
+                'active_ekubs' => 0,
+                'completed_ekubs' => 0,
+                'expected_amount' => '0.00',
+                'collected_amount' => '0.00',
+                'earned_commission' => '0.00',
+                'pending_payment_reviews' => 0,
+                'pending_claim_requests' => 0,
+                'pending_credit_requests' => 0,
+                'overdue_instalments' => 0,
+                'payouts_awaiting_confirmation' => 0,
+                'disputed_payouts' => 0,
+            ];
+        }
+
+        $idsQuery = Ekub::query()->where('collector_id', $collector->id)->select('id');
+
+        $instalmentStats = Instalment::query()
+            ->whereIn('ekub_id', $idsQuery)
+            ->selectRaw('COALESCE(SUM(total_amount), 0) as expected_amount')
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'PAID' THEN total_amount ELSE 0 END), 0) as collected_amount")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status = 'PAID' THEN commission_amount ELSE 0 END), 0) as earned_commission")
+            ->selectRaw("SUM(CASE WHEN status = 'OVERDUE' THEN 1 ELSE 0 END) as overdue_count")
+            ->first();
+
+        $payoutStats = $this->payoutQuery($collector)
+            ->selectRaw("SUM(CASE WHEN status = 'AWAITING_RECIPIENT_CONFIRMATION' THEN 1 ELSE 0 END) as awaiting_count")
+            ->selectRaw("SUM(CASE WHEN status = 'DISPUTED' THEN 1 ELSE 0 END) as disputed_count")
+            ->first();
 
         return [
-            'ekub_count' => $ekubs->count(),
-            'active_ekubs' => $ekubs->where('status', 'ACTIVE')->count(),
-            'completed_ekubs' => $ekubs->where('status', 'COMPLETED')->count(),
-            'expected_amount' => (string) ($ids ? Instalment::query()->whereIn('ekub_id', $ids)->sum('total_amount') : '0.00'),
-            'collected_amount' => (string) ($ids ? Instalment::query()->whereIn('ekub_id', $ids)->where('status', 'PAID')->sum('total_amount') : '0.00'),
-            'earned_commission' => (string) ($ids ? Instalment::query()->whereIn('ekub_id', $ids)->where('status', 'PAID')->sum('commission_amount') : '0.00'),
-            'pending_payment_reviews' => $ids ? PaymentSubmission::query()->where('status', 'PENDING')->whereHas('instalment', fn ($q) => $q->whereIn('ekub_id', $ids))->count() : 0,
-            'pending_claim_requests' => $ids ? ClaimRequest::query()->whereIn('ekub_id', $ids)->whereIn('status', ['PENDING_COLLECTOR_DECISION', 'DRAW_REQUIRED'])->count() : 0,
-            'pending_credit_requests' => $ids ? CreditRequest::query()->whereIn('ekub_id', $ids)->whereIn('status', ['PENDING_COLLECTOR_DECISION', 'PENDING_MEMBER_APPROVAL'])->count() : 0,
-            'overdue_instalments' => $ids ? Instalment::query()->whereIn('ekub_id', $ids)->where('status', 'OVERDUE')->count() : 0,
-            'payouts_awaiting_confirmation' => $this->payoutQuery($collector)->where('status', 'AWAITING_RECIPIENT_CONFIRMATION')->count(),
-            'disputed_payouts' => $this->payoutQuery($collector)->where('status', 'DISPUTED')->count(),
+            'ekub_count' => $totalEkubs,
+            'active_ekubs' => (int) ($ekubStats->active_count ?? 0),
+            'completed_ekubs' => (int) ($ekubStats->completed_count ?? 0),
+            'expected_amount' => (string) ($instalmentStats->expected_amount ?? '0.00'),
+            'collected_amount' => (string) ($instalmentStats->collected_amount ?? '0.00'),
+            'earned_commission' => (string) ($instalmentStats->earned_commission ?? '0.00'),
+            'pending_payment_reviews' => PaymentSubmission::query()->where('status', 'PENDING')->whereHas('instalment', fn ($q) => $q->whereIn('ekub_id', $idsQuery))->count(),
+            'pending_claim_requests' => ClaimRequest::query()->whereIn('ekub_id', $idsQuery)->whereIn('status', ['PENDING_COLLECTOR_DECISION', 'DRAW_REQUIRED'])->count(),
+            'pending_credit_requests' => CreditRequest::query()->whereIn('ekub_id', $idsQuery)->whereIn('status', ['PENDING_COLLECTOR_DECISION', 'PENDING_MEMBER_APPROVAL'])->count(),
+            'overdue_instalments' => (int) ($instalmentStats->overdue_count ?? 0),
+            'payouts_awaiting_confirmation' => (int) ($payoutStats->awaiting_count ?? 0),
+            'disputed_payouts' => (int) ($payoutStats->disputed_count ?? 0),
         ];
     }
 
@@ -108,15 +145,19 @@ class ReportService
 
     public function creditLedger(User $collector): array
     {
+        $unpaidStatuses = ['UNPAID', 'OVERDUE', 'PENDING_VERIFICATION'];
+
         return EkubMember::query()->where('credit_status', 'DISBURSED')
             ->whereHas('ekub', fn ($query) => $query->where('collector_id', $collector->id))
             ->with(['ekub:id,name,total_rounds', 'user:id,full_name,phone_number'])
+            ->withCount(['instalments as remaining_instalments_count' => fn ($q) => $q->whereIn('status', $unpaidStatuses)])
+            ->withSum(['instalments as remaining_repayment_sum' => fn ($q) => $q->whereIn('status', $unpaidStatuses)], 'total_amount')
             ->get()->map(fn ($membership) => [
                 'member' => $membership->user,
                 'ekub' => $membership->ekub,
                 'credit_amount' => (string) $membership->credit_amount,
-                'remaining_instalments' => $membership->instalments()->whereIn('status', ['UNPAID', 'OVERDUE', 'PENDING_VERIFICATION'])->count(),
-                'remaining_repayment_amount' => (string) $membership->instalments()->whereIn('status', ['UNPAID', 'OVERDUE', 'PENDING_VERIFICATION'])->sum('total_amount'),
+                'remaining_instalments' => (int) ($membership->remaining_instalments_count ?? 0),
+                'remaining_repayment_amount' => (string) ($membership->remaining_repayment_sum ?? '0.00'),
             ])->all();
     }
 

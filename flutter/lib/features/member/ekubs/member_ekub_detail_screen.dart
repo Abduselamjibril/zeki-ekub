@@ -9,6 +9,7 @@ import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
 import '../../../core/widgets/formatters.dart';
 import '../../../core/widgets/image_helper.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/zoomable_image_dialog.dart';
 import '../../../shared/models/draw.dart';
@@ -193,6 +194,7 @@ class MemberEkubDetailScreen extends ConsumerWidget {
     String method = 'TELEBIRR';
     File? receipt;
     String? dialogError;
+    bool saving = false;
 
     await showDialog<void>(
       context: context,
@@ -236,14 +238,19 @@ class MemberEkubDetailScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit Proof', 'ማረጋገጫ ላክ'),
               onPressed: () async {
                 if (receipt == null) {
                   setState(() => dialogError = s.tr('Please attach a payment receipt screenshot.', 'እባክዎ የክፍያ ደረሰኝ ፎቶ ያያይዙ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).submitPayment(
                         instalmentId: inst.id,
@@ -255,10 +262,14 @@ class MemberEkubDetailScreen extends ConsumerWidget {
                   ref.invalidate(memberEkubDetailProvider(ekubId));
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit Proof', 'ማረጋገጫ ላክ')),
             ),
           ],
         ),

@@ -10,6 +10,7 @@ import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
 import '../../../core/widgets/formatters.dart';
 import '../../../core/widgets/image_helper.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/zoomable_image_dialog.dart';
 import '../../../shared/models/claim_request.dart';
@@ -40,6 +41,10 @@ final collectorReservedProvider = FutureProvider.autoDispose.family<List<ClaimRe
 
 final collectorExceptionDecisionsProvider = FutureProvider.autoDispose.family<List<ClaimRequest>, int>((ref, id) {
   return ref.watch(ekubRepositoryProvider).fetchExceptionDecisions(id);
+});
+
+final collectorPaymentMatrixProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, ({int ekubId, int round})>((ref, args) {
+  return ref.watch(ekubRepositoryProvider).fetchPaymentMatrix(args.ekubId, args.round);
 });
 
 class CollectorEkubDetailScreen extends ConsumerStatefulWidget {
@@ -829,26 +834,28 @@ class _MatrixTab extends ConsumerWidget {
       );
     }
 
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: ref.read(ekubRepositoryProvider).fetchPaymentMatrix(ekub.id, selectedRound),
-      builder: (context, snapshot) {
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            AppDropdownField<int>(
-              label: tr.tr('Round', 'ዙር'),
-              value: selectedRound,
-              options: List.generate(ekub.totalRounds, (i) => i + 1)
-                  .map((r) => AppDropdownOption<int>(value: r, label: '${tr.tr('Round', 'ዙር')} $r'))
-                  .toList(),
-              onChanged: onRoundChanged,
-            ),
-            const SizedBox(height: 8),
-            if (snapshot.connectionState == ConnectionState.waiting)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-            if (snapshot.hasError) Text('${tr.tr('Error', 'ስህተት')}: ${snapshot.error}'),
-            if (snapshot.hasData)
-              ...snapshot.data!.map((row) {
+    final matrixArgs = (ekubId: ekub.id, round: selectedRound);
+    final matrixAsync = ref.watch(collectorPaymentMatrixProvider(matrixArgs));
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(collectorPaymentMatrixProvider(matrixArgs)),
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          AppDropdownField<int>(
+            label: tr.tr('Round', 'ዙር'),
+            value: selectedRound,
+            options: List.generate(ekub.totalRounds, (i) => i + 1)
+                .map((r) => AppDropdownOption<int>(value: r, label: '${tr.tr('Round', 'ዙር')} $r'))
+                .toList(),
+            onChanged: onRoundChanged,
+          ),
+          const SizedBox(height: 8),
+          AsyncValueWidget<List<Map<String, dynamic>>>(
+            value: matrixAsync,
+            onRetry: () => ref.invalidate(collectorPaymentMatrixProvider(matrixArgs)),
+            data: (rows) => Column(
+              children: rows.map((row) {
                 final member = row['member'] as Map<String, dynamic>?;
                 final instJson = row['instalment'] as Map<String, dynamic>?;
                 final inst = instJson != null ? Instalment.fromJson(instJson) : null;
@@ -867,7 +874,9 @@ class _MatrixTab extends ConsumerWidget {
                             onPressed: () async {
                               try {
                                 await ref.read(ekubRepositoryProvider).recordCashPayment(inst.id);
-                                onRoundChanged(selectedRound);
+                                ref.invalidate(collectorPaymentMatrixProvider(matrixArgs));
+                                ref.invalidate(collectorEkubDetailProvider(ekub.id));
+                                ref.invalidate(collectorDashboardProvider);
                               } catch (e) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -881,10 +890,11 @@ class _MatrixTab extends ConsumerWidget {
                     ),
                   ),
                 );
-              }),
-          ],
-        );
-      },
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1022,6 +1032,7 @@ class _DrawsTab extends ConsumerWidget {
     final refCtrl = TextEditingController();
     File? slip;
     String? dialogError;
+    bool saving = false;
     final s = ref.read(stringsProvider);
 
     await showDialog<void>(
@@ -1052,14 +1063,19 @@ class _DrawsTab extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Submitting...', 'በመላክ ላይ...') : s.tr('Submit', 'አስገባ'),
               onPressed: () async {
                 if (slip == null) {
                   setState(() => dialogError = s.tr('Please attach a payment slip.', 'እባክዎ የክፍያ ደረሰኝ ያያይዙ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).recordPayout(
                         membershipId: member.id,
@@ -1080,10 +1096,14 @@ class _DrawsTab extends ConsumerWidget {
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Submit', 'አስገባ')),
             ),
           ],
         ),

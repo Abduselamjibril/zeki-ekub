@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/async_value_widget.dart';
 import '../../../core/widgets/dialog_error_banner.dart';
+import '../../../core/widgets/loading_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../shared/models/claim_request.dart';
 import '../../../shared/repositories/ekub_repository.dart';
@@ -153,6 +154,7 @@ class CollectorClaimsScreen extends ConsumerWidget {
     final s = ref.read(stringsProvider);
     final reasonCtrl = TextEditingController();
     String? dialogError;
+    bool saving = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -170,14 +172,19 @@ class CollectorClaimsScreen extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Rejecting...', 'በመሰረዝ ላይ...') : s.tr('Reject', 'ውድቅ አድርግ'),
               onPressed: () async {
                 if (reasonCtrl.text.trim().length < 3) {
                   setState(() => dialogError = s.tr('Enter at least 3 characters for the rejection reason.', 'ለውድቅ ምክንያቱ ቢያንስ 3 ፊደላት ያስገቡ።'));
                   return;
                 }
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).decideClaimRequest(
                         id,
@@ -187,10 +194,14 @@ class CollectorClaimsScreen extends ConsumerWidget {
                   ref.invalidate(collectorClaimsProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Reject', 'ውድቅ አድርግ')),
             ),
           ],
         ),
@@ -202,6 +213,7 @@ class CollectorClaimsScreen extends ConsumerWidget {
     final s = ref.read(stringsProvider);
     bool overrideUnpaid = false;
     String? dialogError;
+    bool saving = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -216,15 +228,20 @@ class CollectorClaimsScreen extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 title: Text(s.tr('Override unpaid members', 'ያልከፈሉ አባላትን እለፍ')),
                 value: overrideUnpaid,
-                onChanged: (v) => setState(() => overrideUnpaid = v),
+                onChanged: saving ? null : (v) => setState(() => overrideUnpaid = v),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
-            FilledButton(
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: Text(s.tr('Cancel', 'ይቅር'))),
+            LoadingFilledButton(
+              isLoading: saving,
+              label: saving ? s.tr('Running...', 'በማውጣት ላይ...') : s.tr('Run Automatic Draw', 'ራስ-ሰር እጣ አውጣ'),
               onPressed: () async {
-                setState(() => dialogError = null);
+                setState(() {
+                  dialogError = null;
+                  saving = true;
+                });
                 try {
                   await ref.read(ekubRepositoryProvider).runDisputedClaimDraw(
                         c.id,
@@ -234,10 +251,14 @@ class CollectorClaimsScreen extends ConsumerWidget {
                   ref.invalidate(collectorClaimsProvider);
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  if (ctx.mounted) setState(() => dialogError = e.toString());
+                  if (ctx.mounted) {
+                    setState(() {
+                      dialogError = e.toString();
+                      saving = false;
+                    });
+                  }
                 }
               },
-              child: Text(s.tr('Run Automatic Draw', 'ራስ-ሰር እጣ አውጣ')),
             ),
           ],
         ),
