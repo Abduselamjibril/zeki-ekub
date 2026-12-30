@@ -31,7 +31,7 @@ class MemberRegistryController extends Controller
                 $q->where('full_name', 'like', "%{$escaped}%")->orWhere('phone_number', 'like', "%{$escaped}%");
             });
         }
-        $members = $query->orderBy('full_name')->limit(50)->get(['id', 'full_name', 'phone_number', 'address', 'guarantor_name', 'guarantor_phone', 'is_active']);
+        $members = $query->orderByDesc('is_active')->orderBy('full_name')->limit(50)->get(['id', 'full_name', 'phone_number', 'address', 'guarantor_name', 'guarantor_phone', 'is_active']);
 
         return response()->json(['success' => true, 'message' => 'Member search results.', 'data' => UserResource::collection($members)]);
     }
@@ -108,6 +108,10 @@ class MemberRegistryController extends Controller
         unset($data['pin'], $data['use_default_pin']);
 
         $member->update($data);
+
+        if (array_key_exists('is_active', $data) && ! $data['is_active']) {
+            $member->tokens()->delete();
+        }
 
         return response()->json(['success' => true, 'message' => 'Member updated.', 'data' => new UserResource($member->fresh())]);
     }

@@ -17,7 +17,10 @@ class EkubController extends Controller
     public function index(Request $request): JsonResponse
     {
         $ekubs = Ekub::query()->where('collector_id', $request->user()->id)
-            ->withCount('members')->with('payouts')->latest()->paginate(20);
+            ->withCount('members')->with('payouts')
+            ->orderByRaw("CASE status WHEN 'ACTIVE' THEN 0 WHEN 'DRAFT' THEN 1 WHEN 'COMPLETED' THEN 2 WHEN 'INACTIVE' THEN 3 ELSE 4 END")
+            ->latest()
+            ->paginate(20);
         $ekubs->through(fn (Ekub $ekub) => new EkubResource($ekub));
 
         return response()->json(['success' => true, 'message' => 'Ekubs.', 'data' => $ekubs]);
@@ -89,8 +92,8 @@ class EkubController extends Controller
     public function deactivate(Request $request, Ekub $ekub): JsonResponse
     {
         abort_unless($ekub->collector_id === $request->user()->id, 404);
-        if ($ekub->status !== 'ACTIVE') {
-            throw ValidationException::withMessages(['status' => 'Only active Ekubs can be deactivated.']);
+        if (! in_array($ekub->status, ['ACTIVE', 'COMPLETED'], true)) {
+            throw ValidationException::withMessages(['status' => 'Only active or completed Ekubs can be deactivated.']);
         }
 
         $ekub->update(['status' => 'INACTIVE']);

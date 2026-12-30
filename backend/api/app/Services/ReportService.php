@@ -163,11 +163,13 @@ class ReportService
 
     public function memberDashboard(User $member): array
     {
+        $priority = ['ACTIVE' => 0, 'COMPLETED' => 1, 'DRAFT' => 2, 'INACTIVE' => 3];
+
         $memberships = $member->memberships()->with([
             'ekub.payouts',
             'instalments' => fn ($query) => $query->orderBy('round_number'),
             'payouts' => fn ($query) => $query->with('events.actor:id,full_name')->latest(),
-        ])->get();
+        ])->get()->sortBy(fn ($m) => [$priority[$m->ekub?->status ?? ''] ?? 4, -($m->ekub_id)])->values();
 
         return $memberships->map(fn ($membership) => $this->formatMemberEkub($membership, $member))->all();
     }

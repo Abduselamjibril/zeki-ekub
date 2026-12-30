@@ -201,17 +201,18 @@ class _HeaderCard extends ConsumerWidget {
                 ],
               ),
             ],
-            if (ekub.status == 'ACTIVE') ...[
+            if (ekub.status == 'ACTIVE' || ekub.status == 'COMPLETED') ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _showEditDialog(context, ref),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(s.tr('Edit Settings', 'ቅንብር አርትዕ')),
-                  ),
+                  if (ekub.status == 'ACTIVE')
+                    OutlinedButton.icon(
+                      onPressed: () => _showEditDialog(context, ref),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(s.tr('Edit Settings', 'ቅንብር አርትዕ')),
+                    ),
                   OutlinedButton.icon(
                     onPressed: () => _confirmDeactivate(context, ref),
                     icon: const Icon(Icons.pause_circle_outline),
@@ -246,14 +247,18 @@ class _HeaderCard extends ConsumerWidget {
   }
 
   Future<void> _confirmDeactivate(BuildContext context, WidgetRef ref) async {
+    final s = ref.read(stringsProvider);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Deactivate Ekub?'),
-        content: const Text('This pauses draws and marks the Ekub inactive. You can reactivate it anytime.'),
+        title: Text(s.tr('Deactivate Ekub?', 'እቁቡ ይታገድ?')),
+        content: Text(s.tr(
+          'This pauses draws and marks the Ekub inactive. You can reactivate it anytime.',
+          'ይህ ዕጣዎችን ያቆማል እና እቁቡን ቦዘኔ ያደርገዋል። በማንኛውም ጊዜ እንደገና ማንቃት ይችላሉ።',
+        )),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Deactivate')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.tr('Cancel', 'ይቅር'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.tr('Deactivate', 'አግድ'))),
         ],
       ),
     );

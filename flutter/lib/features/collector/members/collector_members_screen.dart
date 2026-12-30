@@ -75,6 +75,14 @@ class CollectorMembersScreen extends ConsumerWidget {
                             children: [
                               StatusBadge(m.isActive ? 'ACTIVE' : 'INACTIVE'),
                               IconButton(
+                                icon: Icon(
+                                  m.isActive ? Icons.pause_circle_outline : Icons.play_circle_outline,
+                                  color: m.isActive ? Colors.orange : Colors.green,
+                                ),
+                                tooltip: m.isActive ? s.tr('Deactivate', 'አግድ') : s.tr('Activate', 'አንቃ'),
+                                onPressed: () => _toggleMemberActive(context, ref, m),
+                              ),
+                              IconButton(
                                 icon: const Icon(Icons.edit_outlined),
                                 onPressed: () => _showMemberForm(context, ref, existing: m),
                               ),
@@ -91,6 +99,38 @@ class CollectorMembersScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleMemberActive(BuildContext context, WidgetRef ref, AppUser member) async {
+    final s = ref.read(stringsProvider);
+    final nextActive = !member.isActive;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(nextActive
+            ? s.tr('Activate Member?', 'አባሉን ያንቁ?')
+            : s.tr('Deactivate Member?', 'አባሉን ያግዱ?')),
+        content: Text(nextActive
+            ? s.tr('${member.fullName} will be able to sign in again.', '${member.fullName} እንደገና መግባት ይችላሉ።')
+            : s.tr('${member.fullName} will be signed out and blocked from signing in.', '${member.fullName} ከመተግበሪያው ይወጣሉ እና መግባት አይችሉም።')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.tr('Cancel', 'ይቅር'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(nextActive ? s.tr('Activate', 'አንቃ') : s.tr('Deactivate', 'አግድ')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(ekubRepositoryProvider).updateMember(member.id, {'is_active': nextActive});
+      ref.invalidate(collectorMembersProvider);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
   }
 
   Future<void> _showMemberForm(BuildContext context, WidgetRef ref, {AppUser? existing}) async {
