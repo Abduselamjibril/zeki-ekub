@@ -93,7 +93,7 @@ jobs:
             set net:timeout 60;
             set net:max-retries 5;
             set net:reconnect-interval-base 5;
-            mirror --reverse --parallel=5 --only-newer --delete --verbose \
+            mirror --reverse --parallel=5 --no-perms --only-newer --delete --verbose \
               $VENDOR_EXCLUDE \
               --exclude '^\.git' \
               --exclude '^\.env' \
